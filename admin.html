@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src * 'unsafe-inline' 'unsafe-eval' data: blob:;">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Streamplan Admin</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%237c3aed'/%3E%3Cstop offset='50%25' stop-color='%23db2777'/%3E%3Cstop offset='100%25' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='22' fill='%23050508'/%3E%3Cpath d='M30 65 L50 25 L70 65 M38 50 H62' stroke='url(%23g)' stroke-width='8' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#050508;
+    --surface:#15152a;
+    --border-soft:rgba(255,255,255,0.08);
+    --text:#eeeeff;
+    --text-dim:rgba(255,255,255,0.56);
+    --text-faint:rgba(255,255,255,0.30);
+    --c1:#7c3aed;
+    --c2:#db2777;
+    --c3:#22d3ee;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    font-family:'Inter',sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    min-height:100vh;
+    overflow-x:hidden;
+    position:relative;
+  }
+  body::before{
+    content:'';
+    position:fixed;
+    inset:0;
+    z-index:0;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(124,58,237,0.24), transparent 45%),
+      radial-gradient(circle at 88% 12%, rgba(219,39,119,0.20), transparent 45%),
+      radial-gradient(circle at 50% 95%, rgba(34,211,238,0.14), transparent 50%);
+    pointer-events:none;
+  }
+
+  @keyframes fadeInUp{ from{opacity:0; transform:translateY(18px);} to{opacity:1; transform:translateY(0);} }
+  @keyframes pulseGlow{ 0%,100%{opacity:0.55;} 50%{opacity:1;} }
+  @keyframes spinBorderVar{ from{ --spin:0deg; } to{ --spin:360deg; } }
+  @property --spin{ syntax:'<angle>'; inherits:false; initial-value:0deg; }
+
+  /* LOGIN */
+  .login-screen{
+    position:fixed; inset:0; z-index:1000;
+    display:flex; align-items:center; justify-content:center;
+    background:var(--bg);
+  }
+  .login-screen::before{
+    content:'';
+    position:absolute; inset:0;
+    background:
+      radial-gradient(circle at 20% 20%, rgba(124,58,237,0.28), transparent 45%),
+      radial-gradient(circle at 80% 80%, rgba(219,39,119,0.22), transparent 45%);
+  }
+  .login-screen.hidden{display:none;}
+
+  .login-box{
+    position:relative;
+    background:var(--surface);
+    border:1px solid var(--border-soft);
+    padding:48px 40px;
+    border-radius:24px;
+    text-align:center;
+    max-width:380px;
+    width:90%;
+    animation:fadeInUp 0.6s ease;
+  }
+  .login-box h1{
+    font-size:1.8rem;
+    font-weight:800;
+    letter-spacing:-0.01em;
+    margin-bottom:6px;
+    background:linear-gradient(135deg, #fff, var(--c3));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .login-box p{ color:var(--text-dim); margin-bottom:28px; font-size:0.95rem; }
+
+  .login-box input{
+    width:100%;
+    padding:14px 18px;
+    border-radius:14px;
+    border:1px solid var(--border-soft);
+    background:rgba(255,255,255,0.03);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    font-size:1rem;
+    margin-bottom:18px;
+    outline:none;
+    transition:border-color 0.2s, background 0.2s;
+  }
+  .login-box input:focus{ border-color:var(--c1); background:rgba(255,255,255,0.05); }
+
+  .login-box button{
+    width:100%;
+    padding:14px;
+    border-radius:14px;
+    border:none;
+    background:linear-gradient(135deg, var(--c1), var(--c2));
+    color:#fff;
+    font-family:'Inter',sans-serif;
+    font-weight:700;
+    font-size:1rem;
+    cursor:pointer;
+    transition:transform 0.15s, box-shadow 0.15s;
+    box-shadow:0 8px 24px rgba(124,58,237,0.35);
+  }
+  .login-box button:hover{ transform:translateY(-2px); box-shadow:0 12px 30px rgba(124,58,237,0.45); }
+
+  .remember{display:flex;align-items:center;gap:8px;justify-content:center;color:var(--text-dim);font-size:0.85rem;margin:-4px 0 18px;cursor:pointer;}
+  .login-box .remember input{width:auto;margin:0;padding:0;}
+  .error-msg{ color:#f87171; font-weight:600; margin-top:16px; font-size:0.9rem; display:none; }
+  .error-msg.show{ display:block; }
+
+  /* MAIN APP */
+  #app{ display:none; }
+  #app.visible{ display:block; }
+
+  .bg-custom{
+    position:fixed; inset:0; z-index:0;
+    background-size:cover; background-position:center;
+    opacity:0; transition:opacity 1s ease;
+  }
+  .bg-custom.active{ opacity:0.28; }
+  .bg-custom::after{
+    content:''; position:absolute; inset:0;
+    background:linear-gradient(180deg, rgba(5,5,8,0.4), rgba(5,5,8,0.92));
+  }
+
+  .container{
+    position:relative; z-index:1;
+    width:100%; min-height:100vh;
+    display:flex; flex-direction:column; align-items:center;
+    padding:48px 28px 40px; gap:32px;
+  }
+
+  .header{
+    display:flex; align-items:center; gap:28px;
+    width:100%; max-width:1100px;
+    animation:fadeInUp 0.7s ease backwards;
+  }
+  .avatar-wrap{ position:relative; flex-shrink:0; width:104px; height:104px; animation:fadeInUp 0.7s ease 0.1s backwards; }
+  .avatar-glow{
+    position:absolute; inset:-14px; border-radius:50%;
+    background:conic-gradient(from 0deg, var(--c1), var(--c2), var(--c3), var(--c1));
+    filter:blur(14px); animation:pulseGlow 3s ease-in-out infinite;
+  }
+  .avatar{
+    position:relative; width:104px; height:104px; border-radius:50%;
+    border:3px solid var(--bg); object-fit:cover; background:var(--surface); display:block;
+  }
+
+  .title-area{ flex:1; min-width:0; }
+  .date-badge{
+    display:inline-flex; align-items:center; gap:8px;
+    font-family:'JetBrains Mono',monospace; font-size:0.78rem; font-weight:600; letter-spacing:0.06em;
+    color:var(--c3); background:rgba(34,211,238,0.08); border:1px solid rgba(34,211,238,0.25);
+    padding:5px 14px; border-radius:999px; margin-bottom:10px;
+  }
+  .main-title{
+    font-size:clamp(2rem, 4.5vw, 3rem); font-weight:900; letter-spacing:-0.02em; line-height:1.02;
+    background:linear-gradient(135deg, #fff 0%, #fff 40%, var(--c3) 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .streamer-name{ font-size:1rem; font-weight:600; color:var(--text-dim); margin-top:4px; }
+  .month-badge{
+    display:inline-flex; align-items:center; gap:6px; margin-top:12px;
+    font-size:0.85rem; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color:var(--text);
+    background:linear-gradient(135deg, rgba(124,58,237,0.22), rgba(219,39,119,0.18));
+    border:1px solid var(--border-soft); padding:7px 16px; border-radius:999px;
+  }
+
+  .schedule{ width:100%; max-width:1100px; display:flex; flex-direction:column; gap:12px; }
+  .day-row{
+    position:relative; display:grid; grid-template-columns:92px 1fr 150px; gap:14px;
+    border-radius:18px; opacity:0; animation:fadeInUp 0.55s ease forwards;
+  }
+  .day-row:nth-child(1){animation-delay:0.15s;}
+  .day-row:nth-child(2){animation-delay:0.21s;}
+  .day-row:nth-child(3){animation-delay:0.27s;}
+  .day-row:nth-child(4){animation-delay:0.33s;}
+  .day-row:nth-child(5){animation-delay:0.39s;}
+  .day-row:nth-child(6){animation-delay:0.45s;}
+  .day-row:nth-child(7){animation-delay:0.51s;}
+
+  .day-row.active::before{
+    content:''; position:absolute; inset:0; border-radius:18px; padding:1px;
+    background:conic-gradient(from var(--spin,0deg), var(--c1), var(--c2), var(--c3), var(--c1));
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor; mask-composite:exclude; pointer-events:none;
+    animation:spinBorderVar 5s linear infinite;
+  }
+
+  .day-tag,.stream-card,.time-badge{
+    display:flex; align-items:center; justify-content:center; border-radius:16px;
+    background:var(--surface); border:1px solid var(--border-soft); position:relative;
+  }
+  .day-tag{ font-family:'JetBrains Mono',monospace; font-weight:700; font-size:0.95rem; letter-spacing:0.06em; color:var(--text-dim); padding:18px 8px; }
+  .stream-card{ font-size:1.05rem; font-weight:700; color:var(--text-dim); padding:18px 22px; text-align:center; letter-spacing:0.01em; text-transform:uppercase; }
+  .time-badge{ font-family:'JetBrains Mono',monospace; font-weight:600; font-size:0.9rem; color:var(--text-dim); padding:18px 12px; }
+
+  .day-row.active .day-tag{ color:var(--c3); }
+  .day-row.active .stream-card{ color:var(--text); background:rgba(124,58,237,0.10); border-color:rgba(124,58,237,0.35); }
+  .day-row.active .time-badge{ color:var(--c3); border-color:rgba(34,211,238,0.3); }
+  .day-row.sleep .day-tag,.day-row.sleep .stream-card,.day-row.sleep .time-badge{ color:var(--text-faint); background:rgba(255,255,255,0.02); }
+
+  .footer{
+    width:100%; max-width:1100px; display:flex; justify-content:space-between; align-items:flex-end;
+    flex-wrap:wrap; gap:16px; animation:fadeInUp 0.7s ease 0.6s backwards;
+  }
+  .footer-box{ background:var(--surface); border:1px solid var(--border-soft); padding:16px 22px; border-radius:16px; }
+  .footer-left{ font-size:0.9rem; color:var(--text-dim); font-weight:500; line-height:1.5; }
+  .footer-right{ font-size:0.95rem; color:var(--text); font-weight:700; line-height:1.4; text-align:right; }
+
+  .disclaimer{ margin-top:4px; font-size:0.75rem; color:var(--text-faint); letter-spacing:0.02em; }
+
+  /* CONTROL BUTTON */
+  .control-btn{
+    position:fixed; top:24px; right:28px; z-index:300;
+    width:56px; height:56px; border-radius:50%;
+    background:linear-gradient(135deg, var(--c1), var(--c2));
+    border:1px solid rgba(255,255,255,0.15);
+    color:#fff; font-size:1.3rem; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 10px 30px rgba(124,58,237,0.4);
+    transition:transform 0.2s, box-shadow 0.2s;
+    animation:fadeInUp 0.8s ease 0.8s backwards;
+  }
+  .control-btn:hover{ transform:translateY(-3px) rotate(8deg); box-shadow:0 14px 36px rgba(124,58,237,0.5); }
+
+  /* PANEL */
+  .panel{
+    position:fixed; top:0; right:-460px; width:440px; height:100vh;
+    background:var(--surface); border-left:1px solid var(--border-soft);
+    padding:90px 32px 32px; overflow-y:auto; overflow-x:hidden;
+    transition:right 0.4s cubic-bezier(0.16,1,0.3,1);
+    z-index:99; color:var(--text); box-shadow:-20px 0 60px rgba(0,0,0,0.5);
+  }
+  .panel.open{ right:0; }
+
+  .panel-title{
+    font-size:1.5rem; font-weight:800; letter-spacing:-0.01em; margin-bottom:28px;
+    background:linear-gradient(135deg, #fff, var(--c3));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+
+  .section{ margin-bottom:32px; }
+  .section h3{
+    font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em;
+    color:var(--c3); margin-bottom:14px;
+  }
+
+  .form-group{ margin-bottom:14px; }
+  .form-group label{
+    display:block; font-size:0.72rem; color:var(--text-dim); margin-bottom:7px;
+    font-weight:600; text-transform:uppercase; letter-spacing:0.06em;
+  }
+  .form-group input,.form-group select{
+    width:100%; padding:12px 14px; border-radius:12px; border:1px solid var(--border-soft);
+    background:rgba(255,255,255,0.03); color:var(--text); font-family:'Inter',sans-serif;
+    font-size:0.92rem; outline:none; transition:border-color 0.2s, background 0.2s;
+  }
+  .form-group input:focus,.form-group select:focus{ border-color:var(--c1); background:rgba(255,255,255,0.05); }
+
+  .upload-zone{
+    border:1.5px dashed var(--border-soft); border-radius:16px; padding:24px 20px;
+    text-align:center; cursor:pointer; transition:all 0.25s; background:rgba(255,255,255,0.02);
+  }
+  .upload-zone:hover{ border-color:var(--c1); background:rgba(124,58,237,0.06); }
+  .upload-zone input{ display:none; }
+  .upload-icon{ font-size:1.6rem; margin-bottom:6px; opacity:0.8; }
+  .upload-zone-text{ font-size:0.85rem; color:var(--text-dim); }
+
+  .preview{
+    width:100%; height:88px; border-radius:12px; background-size:cover; background-position:center;
+    margin-top:10px; border:1px solid var(--border-soft);
+  }
+
+  .btn{
+    width:100%; padding:13px; border-radius:14px; border:none;
+    background:linear-gradient(135deg, var(--c1), var(--c2)); color:#fff;
+    font-family:'Inter',sans-serif; font-weight:700; font-size:0.95rem; cursor:pointer;
+    transition:transform 0.15s, box-shadow 0.15s; box-shadow:0 8px 24px rgba(124,58,237,0.3);
+    margin-top:8px; display:flex; align-items:center; justify-content:center; gap:8px;
+  }
+  .btn:hover{ transform:translateY(-2px); box-shadow:0 12px 30px rgba(124,58,237,0.4); }
+  .btn:active{ transform:translateY(0); }
+
+  .btn-secondary{ background:rgba(255,255,255,0.06); box-shadow:none; border:1px solid var(--border-soft); }
+  .btn-secondary:hover{ background:rgba(255,255,255,0.1); box-shadow:none; }
+
+  .danger-zone{
+    background:rgba(239,68,68,0.06); border:1px solid rgba(239,68,68,0.3); border-radius:16px; padding:22px;
+  }
+  .danger-warning{
+    font-size:0.78rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase;
+    color:#f87171; text-align:center; margin-bottom:6px;
+  }
+  .danger-text{ color:var(--text-dim); font-size:0.85rem; text-align:center; margin-bottom:14px; }
+  .btn-danger{
+    background:linear-gradient(135deg, #ef4444, #b91c1c); box-shadow:0 8px 24px rgba(239,68,68,0.3);
+  }
+  .btn-danger:hover{ box-shadow:0 12px 30px rgba(239,68,68,0.4); }
+
+  .day-editor{
+    background:rgba(255,255,255,0.02); border:1px solid var(--border-soft); border-radius:14px;
+    padding:16px; margin-bottom:10px; transition:border-color 0.2s;
+  }
+  .day-editor:hover{ border-color:var(--c1); }
+  .day-editor-title{
+    font-family:'JetBrains Mono',monospace; font-size:0.9rem; font-weight:700; color:var(--c3); margin-bottom:10px;
+  }
+
+  ::-webkit-scrollbar{ width:8px; }
+  ::-webkit-scrollbar-track{ background:rgba(255,255,255,0.02); }
+  ::-webkit-scrollbar-thumb{ background:var(--c1); border-radius:4px; }
+
+  .btn-save{
+    background:linear-gradient(135deg, #10b981, #059669);
+    position:sticky; bottom:0; z-index:10; font-size:1rem;
+    box-shadow:0 8px 24px rgba(16,185,129,0.35);
+  }
+  .btn-save:hover{ box-shadow:0 12px 30px rgba(16,185,129,0.45); }
+
+  .save-status{
+    text-align:center; padding:10px; margin-top:10px; border-radius:10px;
+    font-weight:600; font-size:0.85rem; display:none;
+  }
+  .save-status.success{ background:rgba(16,185,129,0.14); color:#34d399; display:block; }
+  .save-status.error{ background:rgba(239,68,68,0.14); color:#f87171; display:block; }
+
+  @media (hover:hover){
+    #cursorRing{
+      position:fixed; top:0; left:0; width:26px; height:26px;
+      border:1.5px solid var(--c3); border-radius:50%;
+      pointer-events:none; z-index:9999; transform:translate(-50%,-50%);
+      transition:width .15s,height .15s,border-color .15s;
+    }
+    #cursorDot{
+      position:fixed; top:0; left:0; width:4px; height:4px;
+      background:var(--c3); border-radius:50%;
+      pointer-events:none; z-index:9999; transform:translate(-50%,-50%);
+    }
+    *{cursor:none !important;}
+  }
+  @media (hover:none){ #cursorRing,#cursorDot{display:none;} }
+
+  @media (max-width:720px){
+    .header{flex-direction:column; text-align:center;}
+    .main-title{font-size:2rem;}
+    .day-row{grid-template-columns:64px 1fr 96px; gap:8px;}
+    .stream-card{font-size:0.9rem; padding:14px 10px;}
+    .day-tag,.time-badge{font-size:0.75rem; padding:14px 4px;}
+    .footer{flex-direction:column; align-items:center; text-align:center;}
+    .footer-right{text-align:center;}
+    .panel{width:100%; right:-100%;}
+  }
+</style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div class="login-screen" id="loginScreen">
+  <div class="login-box">
+    <h1>Admin-Login</h1>
+    <p>Mit deinem Plüsch-Studios-Konto</p>
+    <div id="stepPw">
+      <input type="text" id="userInput" placeholder="Benutzername" autocomplete="username" spellcheck="false">
+      <input type="password" id="pwInput" placeholder="Passwort" autocomplete="current-password" onkeypress="if(event.key==='Enter') login()">
+      <label class="remember"><input type="checkbox" id="rememberInput" checked> Auf diesem Gerät angemeldet bleiben</label>
+      <button onclick="login()">Einloggen</button>
+    </div>
+    <div id="step2fa" style="display:none">
+      <input type="text" id="codeInput" placeholder="2FA-Code" autocomplete="one-time-code" inputmode="numeric" onkeypress="if(event.key==='Enter') login2fa()">
+      <button onclick="login2fa()">Bestätigen</button>
+    </div>
+    <div class="error-msg" id="errorMsg">Fehler</div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app">
+  <div class="bg-custom" id="bgCustom"></div>
+  <div id="cursorRing"></div>
+  <div id="cursorDot"></div>
+
+  <div class="container">
+    <div class="header">
+      <div class="avatar-wrap">
+        <div class="avatar-glow"></div>
+        <img class="avatar" id="avatar" src="" alt="">
+      </div>
+      <div class="title-area">
+        <div class="date-badge" id="dateRange">--.-- – --.--</div>
+        <div class="main-title">STREAMPLAN</div>
+        <div class="streamer-name">Plüschi</div>
+        <div class="month-badge" id="monthBadge">MONAT JAHR</div>
+      </div>
+    </div>
+
+    <div class="schedule" id="schedule"></div>
+
+    <div class="footer">
+      <div class="footer-box footer-left" id="footerLeft"></div>
+      <div class="footer-box footer-right" id="footerRight"></div>
+    </div>
+
+    <div class="disclaimer">Diese Angaben sind ohne Gewähr</div>
+  </div>
+
+  <!-- SETTINGS BUTTON -->
+  <button class="control-btn" onclick="togglePanel()">⚙</button>
+
+  <!-- ADMIN PANEL -->
+  <div class="panel" id="panel">
+    <div class="panel-title">Admin Panel</div>
+
+    <div class="section">
+      <h3>Hintergrund</h3>
+      <div class="upload-zone" onclick="document.getElementById('bgUpload').click()">
+        <input type="file" id="bgUpload" accept="image/*" onchange="uploadBg(event)">
+        <div class="upload-icon">🖼</div>
+        <div class="upload-zone-text">Bild hochladen</div>
+      </div>
+      <div class="preview" id="bgPreview"></div>
+      <button class="btn btn-secondary" onclick="removeBg()">Entfernen</button>
+    </div>
+
+    <div class="section">
+      <h3>Avatar</h3>
+      <div class="upload-zone" onclick="document.getElementById('avatarUpload').click()">
+        <input type="file" id="avatarUpload" accept="image/*" onchange="uploadAvatar(event)">
+        <div class="upload-icon">📸</div>
+        <div class="upload-zone-text">Avatar hochladen</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>Texte</h3>
+      <div class="form-group">
+        <label>Footer Links</label>
+        <input type="text" id="footerLeftInput" oninput="updateTexts()">
+      </div>
+      <div class="form-group">
+        <label>Footer Rechts</label>
+        <input type="text" id="footerRightInput" oninput="updateTexts()">
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>Wochenplan</h3>
+      <div id="dayEditors"></div>
+    </div>
+
+    <div class="section danger-zone">
+      <div class="danger-warning">Achtung</div>
+      <h3 style="color:#f87171;text-align:center;">Danger Zone</h3>
+      <div class="danger-text">Der komplette Plan wird gelöscht!</div>
+      <button class="btn btn-danger" onclick="clearPlan()">Plan löschen</button>
+    </div>
+
+    <button class="btn btn-save" onclick="saveToServer()">Alles speichern</button>
+    <button class="btn btn-secondary" style="margin-top:12px" onclick="logout()">Abmelden</button>
+    <div class="save-status" id="saveStatus"></div>
+  </div>
+</div>
+
+<script>
+const MAILBOT = 'https://thestupidplueschguy.pythonanywhere.com';
+const MAX_BYTES = 900000;      // Sicherheitsgrenze (Server prüft nochmal)
+let username = '';
+let token = '';
+let challenge = '';
+
+function store(key, val){ try{ if(val === null) localStorage.removeItem(key); else localStorage.setItem(key, val); }catch(e){} }
+function recall(key){ try{ return localStorage.getItem(key) || ''; }catch(e){ return ''; } }
+async function api(path, body){
+  const res = await fetch(MAILBOT + path, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  let data = {};
+  try{ data = await res.json(); }catch(e){}
+  return { status: res.status, data };
+}
+
+const MONTHS = ['JANUAR','FEBRUAR','MÄRZ','APRIL','MAI','JUNI','JULI','AUGUST','SEPTEMBER','OKTOBER','NOVEMBER','DEZEMBER'];
+
+function defaultDays(){
+  return [
+    { name:'MO', stream:'', time:'', sleep:false },
+    { name:'DI', stream:'', time:'', sleep:false },
+    { name:'MI', stream:'', time:'', sleep:false },
+    { name:'DO', stream:'', time:'', sleep:false },
+    { name:'FR', stream:'', time:'', sleep:false },
+    { name:'SA', stream:'', time:'', sleep:false },
+    { name:'SO', stream:'', time:'', sleep:false }
+  ];
+}
+
+function defaultPlan(){
+  return {
+    bgImage:'',
+    avatar:'',
+    footerLeft:`Besucht JETZT auch meine\nanderen Social-Media-Konten!!`,
+    footerRight:`MIT LIEBE\nGEMACHT\nFÜR EUCH\nVON PLÜSCHI`,
+    days: defaultDays()
+  };
+}
+
+let state = defaultPlan();
+
+// ===================== LOGIN =====================
+async function login(){
+  const u = document.getElementById('userInput').value.trim().toLowerCase();
+  const p = document.getElementById('pwInput').value;
+  if(!u || !p){ showError('Bitte Benutzername und Passwort eingeben!'); return; }
+  try{
+    const r = await api('/api/login', { username:u, password:p, device:'Streamplan-Admin', client:'web' });
+    if(r.data.success && r.data.requires_2fa){
+      username = u; challenge = r.data.challenge;
+      document.getElementById('stepPw').style.display = 'none';
+      document.getElementById('step2fa').style.display = 'block';
+      document.getElementById('codeInput').focus();
+      return;
+    }
+    if(r.data.success && r.data.token){ await afterLogin(u, r.data.token); return; }
+    showError(r.data.error || 'Anmeldung fehlgeschlagen!');
+  }catch(e){ showError('Verbindung zum Server fehlgeschlagen!'); }
+}
+
+async function login2fa(){
+  const code = document.getElementById('codeInput').value.trim();
+  if(!code){ showError('Bitte den Code eingeben!'); return; }
+  try{
+    const r = await api('/api/login/2fa-verify', { challenge, code });
+    if(r.data.success && r.data.token){ await afterLogin(username, r.data.token); return; }
+    showError(r.data.error || 'Code falsch!');
+  }catch(e){ showError('Verbindung zum Server fehlgeschlagen!'); }
+}
+
+async function afterLogin(u, tok, auto){
+  username = u; token = tok;
+  const ok = await loadFromServer(auto);
+  if(!ok){ token = ''; return; }
+  if(document.getElementById('rememberInput').checked){ store('sp_user', u); store('sp_session', tok); }
+  document.getElementById('loginScreen').classList.add('hidden');
+  document.getElementById('app').classList.add('visible');
+}
+
+async function logout(){
+  try{ await api('/api/session/logout', { username, token }); }catch(e){}
+  store('sp_user', null); store('sp_session', null);
+  location.reload();
+}
+
+function showError(msg){
+  const el = document.getElementById('errorMsg');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'), 4000);
+}
+
+// ===================== LOAD =====================
+async function loadFromServer(auto){
+  let r;
+  try{
+    r = await api('/api/streamplan/laden', { username, token });
+  }catch(e){ if(!auto) showError('Verbindung zum Server fehlgeschlagen!'); return false; }
+  if(r.status === 403){ showError('Dieses Konto hat keine Berechtigung für den Streamplan.'); return false; }
+  if(r.status === 401){ store('sp_session', null); if(!auto) showError(r.data.error || 'Anmeldung ungültig!'); return false; }
+  if(!r.data.success){ if(!auto) showError(r.data.error || 'Laden fehlgeschlagen!'); return false; }
+  state = mergePlan(r.data.data, defaultPlan());
+  syncPanelInputs();
+  applyBgAndAvatar();
+  updateDateRange();
+  renderSchedule();
+  renderDayEditors();
+  updateTexts();
+  return true;
+}
+
+function mergePlan(loaded, defaults){
+  if(!loaded) return defaults;
+  return {
+    bgImage:     loaded.bgImage     || defaults.bgImage,
+    avatar:      loaded.avatar      || defaults.avatar,
+    footerLeft:  loaded.footerLeft  || defaults.footerLeft,
+    footerRight: loaded.footerRight || defaults.footerRight,
+    days: (loaded.days && loaded.days.length === 7) ? loaded.days : defaults.days
+  };
+}
+
+function syncPanelInputs(){
+  document.getElementById('footerLeftInput').value  = state.footerLeft.replace(/\n/g,' ');
+  document.getElementById('footerRightInput').value = state.footerRight.replace(/\n/g,' ');
+}
+
+function applyBgAndAvatar(){
+  if(state.bgImage){
+    document.getElementById('bgCustom').style.backgroundImage = `url(${state.bgImage})`;
+    document.getElementById('bgCustom').classList.add('active');
+    document.getElementById('bgPreview').style.backgroundImage = `url(${state.bgImage})`;
+  }
+  if(state.avatar){
+    document.getElementById('avatar').src = state.avatar;
+  }
+}
+
+// ===================== SAVE =====================
+async function saveToServer(){
+  const statusEl = document.getElementById('saveStatus');
+  statusEl.className = 'save-status';
+  statusEl.textContent = 'Wird gespeichert...';
+  statusEl.style.display = 'block';
+  let delay = 3000;
+  try{
+    if(JSON.stringify(state).length > MAX_BYTES) throw new Error('Bilder zu groß – bitte kleineres Hintergrundbild nehmen');
+    const r = await api('/api/streamplan/speichern', { username, token, data: state });
+    if(r.data.success){
+      statusEl.className = 'save-status success';
+      statusEl.textContent = 'Gespeichert! Für alle sichtbar in ca. 1–5 Min.';
+      delay = 6000;
+    } else {
+      throw new Error(r.data.error || ('HTTP ' + r.status));
+    }
+  }catch(e){
+    statusEl.className = 'save-status error';
+    statusEl.textContent = 'Fehler: ' + e.message;
+    delay = 8000;
+  }
+  setTimeout(()=>{ statusEl.style.display = 'none'; }, delay);
+}
+
+// ===================== DATE =====================
+function updateDateRange(){
+  const today = new Date();
+  const monday = new Date(today);
+  const day = monday.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  monday.setDate(monday.getDate() + diff);
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  const fmt = (d) => String(d.getDate()).padStart(2,'0') + '.' + String(d.getMonth()+1).padStart(2,'0');
+  document.getElementById('dateRange').textContent = `${fmt(monday)} – ${fmt(sunday)}`;
+  document.getElementById('monthBadge').textContent = `${MONTHS[today.getMonth()]} ${today.getFullYear()}`;
+}
+
+// ===================== RENDER SCHEDULE =====================
+function renderSchedule(){
+  const html = state.days.map((d) => {
+    const cls = d.sleep ? 'sleep' : 'active';
+    const content = d.sleep ? 'FREI' : escapeHtml(d.stream || 'KEIN STREAM');
+    const time = d.sleep ? '—' : escapeHtml(d.time || '—');
+    return `
+      <div class="day-row ${cls}">
+        <div class="day-tag">${d.name}</div>
+        <div class="stream-card">${content}</div>
+        <div class="time-badge">${time}</div>
+      </div>
+    `;
+  }).join('');
+  document.getElementById('schedule').innerHTML = html;
+}
+
+// ===================== RENDER DAY EDITORS =====================
+function renderDayEditors(){
+  const html = state.days.map((d,i) => `
+    <div class="day-editor">
+      <div class="day-editor-title">${d.name}</div>
+      <div class="form-group">
+        <label>Stream / Spiel</label>
+        <input type="text" value="${escapeAttr(d.stream)}" onchange="updateDay(${i}, 'stream', this.value)">
+      </div>
+      <div class="form-group">
+        <label>Uhrzeit</label>
+        <input type="text" value="${escapeAttr(d.time)}" placeholder="15:00 - 23:00" onchange="updateDay(${i}, 'time', this.value)">
+      </div>
+      <div class="form-group">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;text-transform:none;letter-spacing:0;">
+          <input type="checkbox" ${d.sleep ? 'checked' : ''} onchange="updateDay(${i}, 'sleep', this.checked)" style="width:auto;">
+          Schlaf / Frei
+        </label>
+      </div>
+    </div>
+  `).join('');
+  document.getElementById('dayEditors').innerHTML = html;
+}
+
+function updateDay(i, field, val){
+  state.days[i][field] = val;
+  renderSchedule();
+  if(field === 'sleep') renderDayEditors();
+}
+
+// ===================== TEXTS =====================
+function updateTexts(){
+  state.footerLeft  = document.getElementById('footerLeftInput').value;
+  state.footerRight = document.getElementById('footerRightInput').value;
+  document.getElementById('footerLeft').innerHTML  = escapeHtml(state.footerLeft).replace(/\n/g,'<br>');
+  document.getElementById('footerRight').innerHTML = escapeHtml(state.footerRight).replace(/\n/g,'<br>');
+}
+
+// ===================== BILDER (werden vor dem Speichern verkleinert) =====================
+function compressImage(file, maxSize, quality, preferWebp){
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+      const w = Math.max(1, Math.round(img.width * scale)), h = Math.max(1, Math.round(img.height * scale));
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      let out = preferWebp ? c.toDataURL('image/webp', quality) : '';
+      if(!out.startsWith('data:image/webp')) out = preferWebp ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', quality);
+      resolve(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Bild nicht lesbar')); };
+    img.src = url;
+  });
+}
+
+async function uploadBg(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  try{
+    state.bgImage = await compressImage(file, 1600, 0.72, false);
+  }catch(err){ alert(err.message); e.target.value = ''; return; }
+  document.getElementById('bgCustom').style.backgroundImage = `url(${state.bgImage})`;
+  document.getElementById('bgCustom').classList.add('active');
+  document.getElementById('bgPreview').style.backgroundImage = `url(${state.bgImage})`;
+}
+
+function removeBg(){
+  state.bgImage = '';
+  document.getElementById('bgCustom').style.backgroundImage = '';
+  document.getElementById('bgCustom').classList.remove('active');
+  document.getElementById('bgPreview').style.backgroundImage = '';
+  document.getElementById('bgUpload').value = '';
+}
+
+async function uploadAvatar(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  try{
+    state.avatar = await compressImage(file, 320, 0.85, true);
+  }catch(err){ alert(err.message); e.target.value = ''; return; }
+  document.getElementById('avatar').src = state.avatar;
+}
+
+// ===================== CLEAR PLAN =====================
+function clearPlan(){
+  if(!confirm('WARNUNG!\n\nDer komplette Streamplan wird gelöscht!\n\nES GIBT KEIN ZURÜCK!\n\nFortfahren?')) return;
+  if(!confirm('LETZTE CHANCE!\n\nWirklich den Plan löschen?')) return;
+
+  state = defaultPlan();
+  removeBg();
+  syncPanelInputs();
+  document.getElementById('avatar').src = '';
+  renderSchedule();
+  renderDayEditors();
+  updateTexts();
+  saveToServer();
+  alert('Plan wurde gelöscht!');
+}
+
+// ===================== PANEL TOGGLE =====================
+function togglePanel(){
+  document.getElementById('panel').classList.toggle('open');
+}
+
+// ===================== HELPERS =====================
+function escapeHtml(str){
+  if(!str) return '';
+  return String(str)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;')
+    .replace(/'/g,'&#039;');
+}
+
+function escapeAttr(str){
+  if(!str) return '';
+  return String(str).replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+}
+
+// custom cursor
+const ring = document.getElementById('cursorRing');
+const dot = document.getElementById('cursorDot');
+let mx=0,my=0,rx=0,ry=0;
+window.addEventListener('mousemove', e=>{
+  mx=e.clientX; my=e.clientY;
+  if(dot){ dot.style.left=mx+'px'; dot.style.top=my+'px'; }
+});
+function lerpCursor(){
+  rx += (mx-rx)*0.18;
+  ry += (my-ry)*0.18;
+  if(ring){ ring.style.left=rx+'px'; ring.style.top=ry+'px'; }
+  requestAnimationFrame(lerpCursor);
+}
+lerpCursor();
+
+updateDateRange();
+
+// gemerkte Sitzung (nur Benutzername + Sitzungs-Token, nie das Passwort)
+(function(){
+  const u = recall('sp_user'), t = recall('sp_session');
+  if(u && t) afterLogin(u, t, true);
+})();
+</script>
+</body>
+</html>
