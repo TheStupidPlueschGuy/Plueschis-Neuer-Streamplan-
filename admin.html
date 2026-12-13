@@ -559,7 +559,7 @@ async function afterLogin(u, tok, auto){
 
 async function logout(){
   try{ await api('/api/session/logout', { username, token }); }catch(e){}
-  store('sp_user', null); store('sp_session', null);
+  store('sp_user', null); store('sp_session', null); store('plueschi_web_user', null); store('plueschi_web_token', null);
   location.reload();
 }
 
@@ -816,7 +816,7 @@ updateDateRange();
 
 // gemerkte Sitzung (nur Benutzername + Sitzungs-Token, nie das Passwort)
 (function(){
-  const u = recall('sp_user'), t = recall('sp_session');
+  const u = recall('sp_user') || recall('plueschi_web_user'), t = recall('sp_session') || recall('plueschi_web_token');
   if(u && t) afterLogin(u, t, true);
 })();
 </script>
