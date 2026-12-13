@@ -182,7 +182,7 @@
   .day-row{
     position:relative;
     display:grid;
-    grid-template-columns:92px 1fr 150px;
+    grid-template-columns:92px 1fr minmax(150px,max-content);
     gap:14px;
     padding:2px;
     border-radius:18px;
@@ -251,6 +251,9 @@
     font-size:0.9rem;
     color:var(--text-dim);
     padding:18px 12px;
+    text-align:center;
+    line-height:1.4;
+    white-space:nowrap;
   }
 
   .day-row.active .day-tag{color:var(--c3);}
@@ -310,7 +313,8 @@
   @media (max-width:720px){
     .header{flex-direction:column; text-align:center;}
     .main-title{font-size:2.1rem;}
-    .day-row{grid-template-columns:64px 1fr 96px; gap:8px;}
+    .day-row{grid-template-columns:64px 1fr minmax(96px,max-content); gap:8px;}
+    .time-badge{white-space:normal;}
     .stream-card{font-size:0.9rem; padding:14px 10px;}
     .day-tag,.time-badge{font-size:0.75rem; padding:14px 4px;}
     .footer{flex-direction:column; align-items:center; text-align:center;}
@@ -456,7 +460,7 @@ function render(){
   const html = ((state.days && state.days.length) ? state.days : defaultDays()).map(d => {
     const cls = d.sleep ? 'sleep' : 'active';
     const content = d.sleep ? 'FREI' : (escapeHtml(d.stream) || 'KEIN STREAM');
-    const time = d.sleep ? '—' : (escapeHtml(d.time) || '—');
+    const time = d.sleep ? '—' : (escapeHtml(d.time).replace(/\s*\/\s*/g,'<br>') || '—');
     return `
       <div class="day-row ${cls}">
         <div class="day-tag">${d.name}</div>
