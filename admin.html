@@ -375,6 +375,7 @@
     <div id="stepPw">
       <input type="text" id="userInput" placeholder="Benutzername" autocomplete="username" spellcheck="false">
       <input type="password" id="pwInput" placeholder="Passwort" autocomplete="current-password" onkeypress="if(event.key==='Enter') login()">
+      <input type="password" id="zusatzInput" placeholder="Zusatz-Passwort (falls eingerichtet)" autocomplete="off" onkeypress="if(event.key==='Enter') login()">
       <label class="remember"><input type="checkbox" id="rememberInput" checked> Auf diesem Gerät angemeldet bleiben</label>
       <button onclick="login()">Einloggen</button>
     </div>
@@ -479,6 +480,7 @@ const MAX_BYTES = 900000;      // Sicherheitsgrenze (Server prüft nochmal)
 let username = '';
 let token = '';
 let challenge = '';
+let zusatz = '';
 
 function store(key, val){ try{ if(val === null) localStorage.removeItem(key); else localStorage.setItem(key, val); }catch(e){} }
 function recall(key){ try{ return localStorage.getItem(key) || ''; }catch(e){ return ''; } }
@@ -517,6 +519,7 @@ let state = defaultPlan();
 
 // ===================== LOGIN =====================
 async function login(){
+  zusatz = document.getElementById('zusatzInput').value;
   const u = document.getElementById('userInput').value.trim().toLowerCase();
   const p = document.getElementById('pwInput').value;
   if(!u || !p){ showError('Bitte Benutzername und Passwort eingeben!'); return; }
@@ -546,9 +549,10 @@ async function login2fa(){
 
 async function afterLogin(u, tok, auto){
   username = u; token = tok;
+  if(auto){ try{ zusatz = sessionStorage.getItem('sp_zusatz') || ''; }catch(e){ zusatz = ''; } }
   const ok = await loadFromServer(auto);
   if(!ok){ token = ''; return; }
-  if(document.getElementById('rememberInput').checked){ store('sp_user', u); store('sp_session', tok); }
+  if(document.getElementById('rememberInput').checked){ store('sp_user', u); store('sp_session', tok); try{ sessionStorage.setItem('sp_zusatz', zusatz); }catch(e){} }
   document.getElementById('loginScreen').classList.add('hidden');
   document.getElementById('app').classList.add('visible');
 }
@@ -570,7 +574,7 @@ function showError(msg){
 async function loadFromServer(auto){
   let r;
   try{
-    r = await api('/api/streamplan/laden', { username, token });
+    r = await api('/api/streamplan/laden', { username, token, zusatz });
   }catch(e){ if(!auto) showError('Verbindung zum Server fehlgeschlagen!'); return false; }
   if(r.status === 403){ showError('Dieses Konto hat keine Berechtigung für den Streamplan.'); return false; }
   if(r.status === 401){ store('sp_session', null); if(!auto) showError(r.data.error || 'Anmeldung ungültig!'); return false; }
@@ -621,7 +625,7 @@ async function saveToServer(){
   let delay = 3000;
   try{
     if(JSON.stringify(state).length > MAX_BYTES) throw new Error('Bilder zu groß – bitte kleineres Hintergrundbild nehmen');
-    const r = await api('/api/streamplan/speichern', { username, token, data: state });
+    const r = await api('/api/streamplan/speichern', { username, token, zusatz, data: state });
     if(r.data.success){
       statusEl.className = 'save-status success';
       statusEl.textContent = 'Gespeichert! Für alle sichtbar in ca. 1–5 Min.';
