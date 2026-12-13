@@ -576,7 +576,7 @@ async function loadFromServer(auto){
   try{
     r = await api('/api/streamplan/laden', { username, token, zusatz });
   }catch(e){ if(!auto) showError('Verbindung zum Server fehlgeschlagen!'); return false; }
-  if(r.status === 403){ showError('Dieses Konto hat keine Berechtigung für den Streamplan.'); return false; }
+  if(r.status === 403 || r.status === 429){ document.getElementById('userInput').value = username; showError(r.data.error || 'Keine Berechtigung für den Streamplan.'); return false; }
   if(r.status === 401){ store('sp_session', null); if(!auto) showError(r.data.error || 'Anmeldung ungültig!'); return false; }
   if(!r.data.success){ if(!auto) showError(r.data.error || 'Laden fehlgeschlagen!'); return false; }
   state = mergePlan(r.data.data, defaultPlan());

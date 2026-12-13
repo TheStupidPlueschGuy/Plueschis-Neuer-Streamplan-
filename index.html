@@ -316,6 +316,22 @@
     .footer{flex-direction:column; align-items:center; text-align:center;}
     .footer-right{text-align:center;}
   }
+
+  /* ── Gast / Anmelden ── */
+  .modebar{position:fixed;top:14px;right:14px;z-index:50;display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);backdrop-filter:blur(10px);font-family:'JetBrains Mono',monospace;font-size:0.72rem;}
+  .modebar button{all:unset;cursor:pointer;padding:6px 14px;border-radius:999px;color:var(--text-dim);letter-spacing:.06em;text-transform:uppercase;}
+  .modebar button.on{background:var(--c1);color:#fff;}
+  .modebar button:focus-visible{outline:2px solid var(--c3);}
+  .modebar a{padding:6px 14px;border-radius:999px;color:#fff;background:rgba(124,58,237,.55);text-decoration:none;letter-spacing:.06em;text-transform:uppercase;}
+  .loginbox{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(5,5,8,.78);backdrop-filter:blur(6px);}
+  .loginbox.show{display:flex;}
+  .loginbox form{width:min(340px,88vw);padding:26px;border-radius:18px;background:#0e0e18;border:1px solid rgba(255,255,255,.12);display:flex;flex-direction:column;gap:10px;}
+  .loginbox h2{margin:0 0 4px;font-size:1.1rem;}
+  .loginbox input{padding:11px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:var(--text);font:inherit;}
+  .loginbox .go{padding:11px;border-radius:10px;border:0;background:var(--c1);color:#fff;font-weight:700;cursor:pointer;}
+  .loginbox .x{background:none;border:0;color:var(--text-dim);cursor:pointer;padding:6px;}
+  .loginbox .err{color:#f87171;font-size:.85rem;min-height:1.1em;}
+  .loginbox .hint{color:var(--text-faint);font-size:.78rem;}
 </style>
 </head>
 <body>
@@ -323,6 +339,25 @@
 <div class="bg-custom" id="bgCustom"></div>
 <div id="cursorRing"></div>
 <div id="cursorDot"></div>
+
+<div class="modebar" id="modebar">
+  <button type="button" id="tabGast" class="on">Gast</button>
+  <button type="button" id="tabLogin">Anmelden</button>
+</div>
+<div class="loginbox" id="loginbox">
+  <form id="loginform" autocomplete="on">
+    <h2>Mit Plüsch-Konto anmelden</h2>
+    <div id="lfStep1" style="display:contents">
+      <input id="lfUser" type="text" placeholder="Benutzername" autocomplete="username" spellcheck="false">
+      <input id="lfPw" type="password" placeholder="Passwort" autocomplete="current-password">
+    </div>
+    <input id="lfCode" type="text" placeholder="2FA-Code" inputmode="numeric" autocomplete="one-time-code" style="display:none">
+    <div class="err" id="lfErr"></div>
+    <button class="go" type="submit">Anmelden</button>
+    <button class="x" type="button" id="lfClose">Als Gast weiter</button>
+    <div class="hint">Ein Konto brauchst du nur zum Bearbeiten. Den Plan siehst du auch als Gast.</div>
+  </form>
+</div>
 
 <div class="container">
   <div class="header">
@@ -351,7 +386,7 @@
 <script>
 // ── EINSTELLUNG (einmalig): ID deines geheimen Gists. Steht in der Gist-URL hinter deinem Namen.
 const GIST_USER = 'TheStupidPlueschGuy';
-const GIST_ID = '32feeb4b91a52d3cb71d43245cd73ce9';
+const GIST_ID = 'HIER-GIST-ID-EINTRAGEN';
 const RAW_URL = `https://gist.githubusercontent.com/${GIST_USER}/${GIST_ID}/raw/data.json`;
 const MONTHS = ['JANUAR','FEBRUAR','MÄRZ','APRIL','MAI','JUNI','JULI','AUGUST','SEPTEMBER','OKTOBER','NOVEMBER','DEZEMBER'];
 
@@ -442,6 +477,41 @@ lerpCursor();
 
 loadData();
 setInterval(loadData, 120000);
+
+// ── Gast / Anmelden (Konto nur zum Bearbeiten nötig) ──────────────────────────
+(function(){
+  const MAILBOT='https://thestupidplueschguy.pythonanywhere.com';
+  const $=id=>document.getElementById(id);
+  const get=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
+  const set=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+  let challenge='',user='';
+  async function api(p,b){const r=await fetch(MAILBOT+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});let d={};try{d=await r.json()}catch(e){}return d;}
+  function render(){
+    const bar=$('modebar');
+    if(get('sp_user')&&get('sp_session')){
+      bar.innerHTML='<a href="admin.html">Verwaltung</a><button type="button" id="tabOut">Abmelden</button>';
+      $('tabOut').onclick=async()=>{try{await api('/api/session/logout',{username:get('sp_user'),token:get('sp_session')})}catch(e){}
+        try{localStorage.removeItem('sp_user');localStorage.removeItem('sp_session');sessionStorage.removeItem('sp_zusatz')}catch(e){} location.reload();};
+    }else{
+      bar.innerHTML='<button type="button" id="tabGast" class="on">Gast</button><button type="button" id="tabLogin">Anmelden</button>';
+      $('tabLogin').onclick=()=>{$('loginbox').classList.add('show');$('lfUser').focus();};
+    }
+  }
+  $('lfClose').onclick=()=>$('loginbox').classList.remove('show');
+  $('loginform').onsubmit=async e=>{
+    e.preventDefault();const err=$('lfErr');err.textContent='';
+    try{
+      let d;
+      if(challenge){d=await api('/api/login/2fa-verify',{challenge,code:$('lfCode').value.trim()});}
+      else{user=$('lfUser').value.trim().toLowerCase();
+        d=await api('/api/login',{username:user,password:$('lfPw').value,device:'Streamplan',client:'web'});
+        if(d.success&&d.requires_2fa){challenge=d.challenge;$('lfStep1').style.display='none';$('lfCode').style.display='block';$('lfCode').focus();return;}}
+      if(d.success&&d.token){set('sp_user',user);set('sp_session',d.token);$('lfPw').value='';location.reload();}
+      else{err.textContent=d.error||'Anmeldung fehlgeschlagen';}
+    }catch(x){err.textContent='Verbindung zum Server fehlgeschlagen';}
+  };
+  render();
+})();
 </script>
 </body>
 </html>
