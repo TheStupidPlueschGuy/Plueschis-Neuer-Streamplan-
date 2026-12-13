@@ -333,6 +333,15 @@
   .loginbox .x{background:none;border:0;color:var(--text-dim);cursor:pointer;padding:6px;}
   .loginbox .err{color:#f87171;font-size:.85rem;min-height:1.1em;}
   .loginbox .hint{color:var(--text-faint);font-size:.78rem;}
+
+  /* ── PS-Logo + Fußzeilen-Links (wie auf der Plüsch-Website) ── */
+  .brand{position:fixed;top:14px;left:14px;z-index:50;display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);backdrop-filter:blur(10px);color:var(--text);text-decoration:none;font-weight:800;font-size:14px;white-space:nowrap;}
+  .brand .spark{display:inline-block;animation:wiggle 3.5s ease-in-out infinite;}
+  @keyframes wiggle{0%,100%{transform:rotate(0) scale(1);}50%{transform:rotate(-12deg) scale(1.15);}}
+  .sitelinks{margin-top:10px;display:flex;gap:18px;justify-content:center;font-size:.8rem;}
+  .sitelinks a{color:var(--text-dim);text-decoration:none;}
+  .sitelinks a:hover{color:var(--text);}
+  @media (max-width:560px){ .brand{padding:7px 10px;font-size:12px;} .brand .txt{display:none;} }
 </style>
 </head>
 <body>
@@ -341,6 +350,7 @@
 <div id="cursorRing"></div>
 <div id="cursorDot"></div>
 
+<a class="brand" href="../Plueschi-Website/" title="Plüsch Studios©"><span class="spark">✨</span><span class="txt">Plüsch Studios©</span><span class="spark" style="animation-delay:1.2s">✨</span></a>
 <div class="modebar" id="modebar">
   <button type="button" id="tabGast" class="on">Gast</button>
   <button type="button" id="tabLogin">Anmelden</button>
@@ -382,6 +392,7 @@
   </div>
 
   <div class="disclaimer">Diese Angaben sind ohne Gewähr</div>
+  <div class="sitelinks"><a href="../Plueschi-Website/support.html">Support</a><a href="../Plueschi-Website/impressum.html">Impressum</a></div>
 </div>
 
 <script>
